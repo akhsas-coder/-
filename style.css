@@ -12,3 +12,5 @@ article{background:var(--card);border:2px dashed var(--thread);border-radius:8px
 img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px}
 figure{margin:0;font-size:.85rem}
 [hidden]{display:none!important}
+form{grid-template-columns:minmax(0,1fr)}
+input{min-width:0;max-width:100%}

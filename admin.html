@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>إدارة الدليل</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+</head>
+<body><main>
+<h1>إدارة الدليل</h1>
+<form id="auth">
+  <input name="email" type="email" placeholder="الإيميل" required>
+  <input name="password" type="password" placeholder="كلمة السر" required>
+  <button>دخول</button>
+</form>
+<div id="panel" hidden>
+  <p><button id="out">خروج</button> <span id="msg"></span></p>
+  <div class="grid" id="list"></div>
+</div>
+</main>
+<script>
+const check = ({data, error}) => { if (error) { alert("حصل خطأ: " + error.message); throw error; } return data; };
+async function load(){
+  const user = (await db.auth.getSession()).data.session?.user;
+  $("auth").hidden = !!user; $("panel").hidden = !user;
+  if (!user) return;
+  if (!check(await db.rpc("is_admin"))) { $("list").innerHTML = ""; $("msg").textContent = "هذا الحساب ليس مديراً"; return; }
+  $("msg").textContent = "";
+  const rows = check(await db.from("workshops").select("*, products(*)").order("approved"));
+  $("list").innerHTML = rows.map(w => `<article>
+    <h2>${esc(w.name)}</h2><strong>${esc(w.type)}</strong>
+    <span>واتساب: ${esc(w.phone)} — أقل طلب: ${esc(w.min_qty)}</span>
+    <div class="pics">${w.products.map(p => `<figure><img src="${esc(p.image_url)}" alt=""><figcaption>${esc(p.name)}</figcaption></figure>`).join("")}</div>
+    <strong>${w.approved ? "ظاهر في الدليل" : "في الانتظار"}</strong>
+    <button data-id="${esc(w.owner)}" data-ok="${!w.approved}">${w.approved ? "إخفاء" : "موافقة"}</button>
+  </article>`).join("") || "<p>لا توجد معامل.</p>";
+}
+$("auth").onsubmit = async e => {
+  e.preventDefault();
+  check(await db.auth.signInWithPassword(Object.fromEntries(new FormData(e.target))));
+  load();
+};
+$("list").onclick = async e => {
+  const id = e.target.dataset.id;
+  if (!id) return;
+  check(await db.rpc("set_approved", {workshop: id, ok: e.target.dataset.ok === "true"}));
+  load();
+};
+$("out").onclick = async () => { await db.auth.signOut(); load(); };
+load();
+</script>
+</body></html>

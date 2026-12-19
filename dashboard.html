@@ -25,7 +25,15 @@
     <input name="type" placeholder="التخصص: يونيفورم، ملابس تقليدية…" required>
     <input name="phone" inputmode="numeric" pattern="[0-9]{8,15}" placeholder="واتساب بمفتاح الدولة من غير +" required>
     <input name="min_qty" type="number" min="1" placeholder="أقل كمية للطلب" required>
+    <input name="address" maxlength="200" placeholder="العنوان (اختياري)">
+    <input name="hours" maxlength="200" placeholder="ساعات العمل (اختياري)، مثال: السبت إلى الخميس 9 ص - 6 م">
     <button>حفظ</button>
+  </form>
+  <form id="cover" hidden>
+    <h2>صورة المعمل</h2>
+    <img id="coverimg" alt="" hidden style="aspect-ratio:4/3">
+    <input name="image" type="file" accept="image/jpeg,image/png,image/webp" required>
+    <button>رفع الصورة (أقل من 2 ميجا)</button>
   </form>
   <form id="product" hidden>
     <h2>إضافة منتج</h2>
@@ -37,17 +45,20 @@
 </div>
 </main>
 <script>
-let user;
+let user, cur;
 const check = ({data, error}) => { if (error) { alert("حصل خطأ: " + error.message); throw error; } return data; };
+const FIELDS = ["name", "type", "phone", "min_qty", "address", "hours"];
 async function load(){
   user = (await db.auth.getSession()).data.session?.user;
   $("auth").hidden = !!user; $("panel").hidden = !user;
   if (!user) return;
-  const w = check(await db.from("workshops").select("*, products(*)").eq("owner", user.id).maybeSingle());
-  $("product").hidden = !w;
-  $("status").textContent = !w ? "املأ بيانات معملك" : w.approved ? "معملك ظاهر في الدليل" : "في انتظار موافقة الإدارة";
-  if (w) for (const k of ["name","type","phone","min_qty"]) $("shop").elements[k].value = w[k];
-  $("mine").innerHTML = (w?.products || []).map(p => `<article><img src="${esc(p.image_url)}" alt=""><span>${esc(p.name)}</span><button data-id="${esc(p.id)}">حذف</button></article>`).join("");
+  cur = check(await db.from("workshops").select("*, products(*)").eq("owner", user.id).maybeSingle());
+  $("product").hidden = !cur; $("cover").hidden = !cur;
+  $("status").textContent = !cur ? "املأ بيانات معملك" : cur.approved ? "معملك ظاهر في الدليل" : "في انتظار موافقة الإدارة";
+  if (cur) FIELDS.forEach(k => $("shop").elements[k].value = cur[k] ?? "");
+  $("coverimg").hidden = !cur?.cover_url;
+  if (cur?.cover_url) $("coverimg").src = cur.cover_url;
+  $("mine").innerHTML = (cur?.products || []).map(p => `<article><img src="${esc(p.image_url)}" alt=""><span>${esc(p.name)}</span><button data-id="${esc(p.id)}">حذف</button></article>`).join("");
 }
 $("auth").onsubmit = async e => {
   e.preventDefault();
@@ -59,9 +70,21 @@ $("auth").onsubmit = async e => {
 $("shop").onsubmit = async e => {
   e.preventDefault();
   const row = Object.fromEntries(new FormData(e.target));
-  const found = check(await db.from("workshops").select("owner").eq("owner", user.id).maybeSingle());
-  check(await (found ? db.from("workshops").update(row).eq("owner", user.id) : db.from("workshops").insert(row)));
+  row.address = row.address || null;
+  row.hours = row.hours || null;
+  check(await (cur ? db.from("workshops").update(row).eq("owner", user.id) : db.from("workshops").insert(row)));
   load();
+};
+$("cover").onsubmit = async e => {
+  e.preventDefault();
+  const file = e.target.elements.image.files[0];
+  const path = `${user.id}/cover-${crypto.randomUUID()}`;
+  check(await db.storage.from("products").upload(path, file));
+  const url = db.storage.from("products").getPublicUrl(path).data.publicUrl;
+  const old = cur?.cover_url;
+  check(await db.from("workshops").update({cover_url: url}).eq("owner", user.id));
+  if (old) await db.storage.from("products").remove([old.split("/public/products/")[1]]);
+  e.target.reset(); load();
 };
 $("product").onsubmit = async e => {
   e.preventDefault();

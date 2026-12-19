@@ -9,27 +9,63 @@
 <script src="config.js"></script>
 </head>
 <body><main>
+<div id="home">
 <h1>دليل معامل الخياطة</h1>
 <p><a href="dashboard.html">عندك معمل؟ سجّل وأضف منتجاتك</a></p>
-<p><input id="q" type="search" placeholder="دوّر على منتج أو معمل" aria-label="بحث"></p>
-<div class="grid" id="list">جاري التحميل…</div>
+<div class="hero"><h2>اطلب بالجملة من معامل مدينتك</h2><p>اختر المعمل، وشاهد منتجاته، واطلب عرض سعر على واتساب.</p></div>
+<p><input id="q" type="search" placeholder="ابحث عن معمل أو منتج" aria-label="بحث"></p>
+<div class="chips" id="chips"></div>
+<div id="count"></div>
+<div class="shop" id="list">جاري التحميل…</div>
+</div>
+<div id="shop" hidden></div>
 </main>
 <script>
-let all = [];
-function show(){
+let ws = [], type = "";
+const coverOf = w => w.cover_url || w.products[0]?.image_url;
+function showList(){
   const q = $("q").value.trim();
-  const found = all.filter(w => [w.name, w.type, ...w.products.map(p => p.name)].join(" ").includes(q));
-  $("list").innerHTML = found.map(w => `<article>
-    <h2>${esc(w.name)}</h2><strong>${esc(w.type)}</strong>
-    <span>أقل طلب: ${esc(w.min_qty)} قطعة</span>
-    <div class="pics">${w.products.map(p => `<figure><img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy"><figcaption>${esc(p.name)}</figcaption></figure>`).join("")}</div>
-    <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(w.phone)}">كلّم المعمل على واتساب</a>
-  </article>`).join("") || "<p>مفيش معامل مطابقة.</p>";
+  const found = ws.filter(w => (!type || w.type === type) && [w.name, w.type, ...w.products.map(p => p.name)].join(" ").includes(q));
+  $("count").textContent = found.length + " معمل";
+  $("list").innerHTML = found.map(w => `<a class="wlink" href="#w-${esc(w.owner)}"><article>
+    ${coverOf(w) ? `<img src="${esc(coverOf(w))}" alt="" loading="lazy">` : `<div class="ph">${esc([...w.name][0])}</div>`}
+    <strong>${esc(w.type)}</strong>
+    <h3>${esc(w.name)}</h3>
+    <span>${w.products.length} منتج</span>
+  </article></a>`).join("") || "<p>لا توجد معامل مطابقة.</p>";
 }
-$("q").oninput = show;
+function showWorkshop(w){
+  const wa = "https://wa.me/" + esc(w.phone) + "?text=";
+  $("shop").innerHTML = `<p><a href="#">← كل المعامل</a></p>
+    ${coverOf(w) ? `<img src="${esc(coverOf(w))}" alt="" style="aspect-ratio:4/3;margin-bottom:14px">` : ""}
+    <h1>${esc(w.name)}</h1>
+    <p>${esc(w.type)} — أقل طلب: ${esc(w.min_qty)} قطعة</p>
+    ${w.address ? `<p><strong>العنوان:</strong> ${esc(w.address)}</p>` : ""}
+    ${w.hours ? `<p><strong>ساعات العمل:</strong> ${esc(w.hours)}</p>` : ""}
+    <a class="btn" target="_blank" rel="noopener" href="${wa}${encodeURIComponent("السلام عليكم، أرغب بالتواصل معكم بخصوص منتجاتكم")}">كلّم المعمل على واتساب</a>
+    <div class="shop">${w.products.map(p => `<article>
+      <img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy">
+      <h3>${esc(p.name)}</h3>
+      <a class="btn" target="_blank" rel="noopener" href="${wa}${encodeURIComponent("السلام عليكم، أرغب بعرض سعر لـ " + p.name)}">اطلب عرض سعر</a>
+    </article>`).join("") || "<p>لا توجد منتجات بعد.</p>"}</div>`;
+}
+function view(){
+  const m = location.hash.match(/^#w-([0-9a-f-]+)$/);
+  const w = m && ws.find(x => x.owner === m[1]);
+  $("home").hidden = !!w; $("shop").hidden = !w;
+  w ? showWorkshop(w) : showList();
+  window.scrollTo(0, 0);
+}
+function chips(){
+  const types = ["", ...new Set(ws.map(w => w.type))];
+  $("chips").innerHTML = types.map(t => `<button class="chip${t === type ? " on" : ""}" data-t="${esc(t)}">${esc(t || "الكل")}</button>`).join("");
+}
+$("chips").onclick = e => { if (e.target.dataset.t === undefined) return; type = e.target.dataset.t; chips(); showList(); };
+$("q").oninput = showList;
+window.addEventListener("hashchange", view);
 db.from("workshops").select("*, products(*)").eq("approved", true).then(({data, error}) => {
-  if (error) return $("list").textContent = "تعذّر تحميل البيانات. راجع config.js وملف setup.sql.";
-  all = data; show();
+  if (error) return $("list").textContent = "تعذّر تحميل البيانات.";
+  ws = data; chips(); view();
 });
 </script>
 </body></html>

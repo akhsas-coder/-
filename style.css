@@ -72,3 +72,8 @@ figcaption{margin-top:4px;font-size:.8rem;color:var(--muted);overflow:hidden;tex
 .shop .wlink article>img,.ph{aspect-ratio:4/3}
 .ph{display:flex;align-items:center;justify-content:center;border-radius:3px;background:var(--denim);color:var(--on-denim);font:600 2.6rem 'Reem Kufi',Tahoma,sans-serif}
 @media(min-width:720px){.shop{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}}
+label{display:grid;gap:4px;font-weight:500;font-size:.95rem}
+.steps{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:8px}
+.steps li{padding:10px 14px;border-radius:10px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line)}
+.steps li.done{box-shadow:inset 0 0 0 1.5px var(--wa)}
+.hint{color:var(--muted);font-size:.9rem;margin:0}
